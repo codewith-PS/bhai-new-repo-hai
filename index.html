@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Python Playground (Pyodide) — Simple Compiler</title>
+  <style>
+    :root{
+      --bg:#0f1724; --panel:#0b1220; --accent:#06b6d4; --muted:#9aa6b2; --card:#0b1226;
+      --success:#10b981;
+    }
+    html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Roboto,Arial;}
+    body{background:linear-gradient(180deg,#071129 0%, #08142a 100%);color:#e6eef6;}
+    .container{max-width:1100px;margin:20px auto;padding:16px;}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    h1{font-size:20px;margin:0}
+    .top-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);padding:8px 10px;border-radius:8px;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;color:#021018;font-weight:600}
+    button.danger{border-color:#7a172c;color:#ffb3b3}
+    .layout{display:grid;grid-template-columns:1fr 420px;gap:12px}
+    .editor-card, .right-card{background:var(--card);border-radius:12px;padding:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    .editor{width:100%;height:520px;background:#071026;border-radius:8px;padding:12px;color:#dbeafe;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;font-size:14px;resize:none;outline:none;border:1px solid rgba(255,255,255,0.03)}
+    .controls{display:flex;gap:8px;margin-top:8px;align-items:center}
+    .console{height:220px;overflow:auto;background:#020617;border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:13px;color:#dbeafe;border:1px solid rgba(255,255,255,0.03)}
+    .meta{font-size:13px;color:var(--muted);margin-top:6px}
+    .small{font-size:12px;color:var(--muted)}
+    input[type=file]{display:none}
+    .badge{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:999px;color:var(--muted);font-size:13px}
+    .examples{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+    .example-btn{background:transparent;border:1px dashed rgba(255,255,255,0.03);padding:8px;border-radius:8px;text-align:left;color:var(--muted);cursor:pointer}
+    footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
+    .status{font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34'><rect rx='6' width='34' height='34' fill='%2306b6d4'/><text x='50%' y='62%' font-size='18' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>Py</text></svg>" alt="" />
+      <div>
+        <h1>Python Playground — Browser compiler (Pyodide)</h1>
+        <div class="meta">Run Python in your browser. Install pure-Python packages with <code>micropip</code>.</div>
+      </div>
+      <div class="top-actions">
+        <span id="status" class="status">Pyodide: loading...</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="editor-card">
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="runBtn" class="primary">Run ▶</button>
+            <button id="stopBtn">Stop ⏹</button>
+            <button id="clearOut">Clear Out</button>
+            <button id="downloadBtn">Download .py</button>
+            <label for="fileInput" style="margin-left:6px"><button>Load .py</button></label>
+            <input id="fileInput" type="file" accept=".py,text/plain">
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="badge">No server — runs in browser</span>
+          </div>
+        </div>
+
+        <textarea id="editor" class="editor" spellcheck="false">
+# Hello! Type Python here and press Run.
+# Example: print a fibonacci sequence
+def fib(n):
+    a,b = 0,1
+    for _ in range(n):
+        print(a, end=' ')
+        a,b = b, a+b
+
+print("Fibonacci 10:")
+fib(10)
+        </textarea>
+
+        <div class="controls">
+          <div class="small">Install package (pure-Python) e.g. <code>micropip.install('rich')</code> in code.</div>
+        </div>
+
+        <h3 style="margin:10px 0 6px 0">Console</h3>
+        <div id="console" class="console"></div>
+      </div>
+
+      <div class="right-card">
+        <h3 style="margin-top:0">Examples & Utilities</h3>
+        <div class="examples">
+          <button class="example-btn" data-snippet="print('Hello from Python!')">Hello world</button>
+          <button class="example-btn" data-snippet="for i in range(5):\n    print('Line', i+1)">Loop example</button>
+          <button class="example-btn" data-snippet="# Using micropip to install a package (run may take longer)\nimport micropip\nawait micropip.install('rich')\nfrom rich import print\nprint('rich installed!')">Install package (micropip)</button>
+          <button class="example-btn" data-snippet="# Simple HTTP request using Python's urllib (CORS may block external calls in browser)\nimport urllib.request\nprint(urllib.request.urlopen('https://httpbin.org/get').read()[:200])">HTTP request (may be CORS-limited)</button>
+        </div>
+
+        <hr style="margin:10px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+        <div>
+          <strong>Usage tips</strong>
+          <ul style="color:var(--muted);padding-left:18px">
+            <li>Use <code>print()</code> to show output in console.</li>
+            <li>To install packages: <code>import micropip; await micropip.install('package')</code>.</li>
+            <li>C extensions and many OS-level modules are not available.</li>
+            <li>Large packages may fail due to memory/time limits of browser/WebAssembly.</li>
+          </ul>
+        </div>
+
+        <hr style="margin:10px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+        <div>
+          <strong>Quick actions</strong>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button id="insertTemplate">Insert Template</button>
+            <button id="clearEditor">Clear Editor</button>
+          </div>
+        </div>
+
+        <footer>
+          Built with Pyodide — runs completely in your browser. Use responsibly.
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Pyodide from CDN -->
+  <script>
+    // NOTE: If you want a different version, change the src below to a known pyodide build.
+    (function loadPyodideScript(){
+      const s = document.createElement('script');
+      s.src = "https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js";
+      s.defer = true;
+      s.onload = initPyodide;
+      s.onerror = () => {
+        document.getElementById('status').textContent = 'Pyodide failed to load. Check internet.';
+      };
+      document.head.appendChild(s);
+    })();
+
+    let pyodide = null;
+    let running = false;
+    let workerAbortController = null;
+
+    async function initPyodide(){
+      const statusEl = document.getElementById('status');
+      statusEl.textContent = 'Pyodide: initializing...';
+      try {
+        // loadPyodide is provided by the script above
+        pyodide = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.23.4/full/"});
+        // Provide a minimal pyodide-friendly stdout/stderr capture facility
+        await pyodide.runPythonAsync(`
+import sys, builtins
+class JSWriter:
+    def __init__(self):
+        pass
+    def write(self, s):
+        if s:
+            __send_output_to_js__(s)
+    def flush(self):
+        pass
+
+sys.stdout = JSWriter()
+sys.stderr = JSWriter()
+`);
+        // Expose JS function to Python via pyodide.globals
+        pyodide.globals.set("__send_output_to_js__", (s) => {
+          const consoleEl = document.getElementById('console');
+          consoleEl.textContent += s;
+          consoleEl.scrollTop = consoleEl.scrollHeight;
+        });
+        statusEl.textContent = 'Pyodide: ready';
+        statusEl.style.borderColor = "rgba(255,255,255,0.06)";
+      } catch (err) {
+        statusEl.textContent = 'Pyodide init error';
+        console.error(err);
+      }
+    }
+
+    // helpers
+    function appendConsole(text, cls) {
+      const el = document.getElementById('console');
+      el.textContent += text;
+      el.scrollTop = el.scrollHeight;
+    }
+    function clearConsole() { document.getElementById('console').textContent = ''; }
+
+    // Run code
+    document.getElementById('runBtn').addEventListener('click', async () => {
+      if (!pyodide) {
+        alert('Pyodide not loaded yet — wait a moment.');
+        return;
+      }
+      if (running) {
+        appendConsole('\\n[Already running]\\n');
+        return;
+      }
+      const code = document.getElementById('editor').value;
+      clearConsole();
+      appendConsole('>>> Running...\\n');
+      running = true;
+      document.getElementById('status').textContent = 'Running...';
+
+      try {
+        // runPythonAsync supports top-level await; wrap into async function to allow 'await' in code
+        await pyodide.runPythonAsync(`
+import asyncio
+async def __user_main():
+${code.split('\n').map(line => '    '+line).join('\n')}
+
+asyncio.create_task(__user_main())
+# Wait briefly for tasks to run; user code may use sleep or long tasks.
+await asyncio.sleep(0)
+        `);
+      } catch (err) {
+        appendConsole('\\n[Error] ' + String(err) + '\\n');
+      } finally {
+        running = false;
+        document.getElementById('status').textContent = 'Pyodide: ready';
+        appendConsole('\\n>>> Finished.\\n');
+      }
+    });
+
+    // Stop/abort — best-effort: reload pyodide by re-initializing (simple approach)
+    document.getElementById('stopBtn').addEventListener('click', async () => {
+      if (!pyodide) return;
+      appendConsole('\\n>>> Stopping (best-effort) — reloading Pyodide...\\n');
+      document.getElementById('status').textContent = 'Reloading Pyodide...';
+      // best-effort: create a fresh runtime by reloading the page's pyodide instance.
+      // For simplicity here, we reinitialize pyodide (could be slow).
+      try {
+        // Clear current globals (best-effort)
+        pyodide = null;
+        await initPyodide();
+        appendConsole('>>> Reload complete.\\n');
+      } catch (e) {
+        appendConsole('>>> Reload failed: ' + e + '\\n');
+      }
+    });
+
+    // Clear output
+    document.getElementById('clearOut').addEventListener('click', clearConsole);
+
+    // Download .py
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const text = document.getElementById('editor').value;
+      const blob = new Blob([text], {type: 'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'script.py';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Load .py
+    document.getElementById('fileInput').addEventListener('change', (ev) => {
+      const f = ev.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('editor').value = reader.result;
+      };
+      reader.readAsText(f);
+    });
+
+    // Examples insertion
+    document.querySelectorAll('.example-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        document.getElementById('editor').value = b.dataset.snippet;
+      });
+    });
+
+    // Insert template & clear editor
+    document.getElementById('insertTemplate').addEventListener('click', () => {
+      document.getElementById('editor').value = `# Template: function + simple CLI\nimport sys\n\ndef greet(name='World'):\n    print(f'Hello, {name}!')\n\nif __name__ == '__main__':\n    name = ' '.join(sys.argv[1:]) or 'World'\n    greet(name)\n`;
+    });
+    document.getElementById('clearEditor').addEventListener('click', () => {
+      if (confirm('Clear editor?')) document.getElementById('editor').value = '';
+    });
+
+    // Small usability: Tab inserts 4 spaces
+    document.getElementById('editor').addEventListener('keydown', function(e){
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const el = this;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        el.value = el.value.substring(0, start) + '    ' + el.value.substring(end);
+        el.selectionStart = el.selectionEnd = start + 4;
+      }
+    });
+
+  </script>
+</body>
+</html>
